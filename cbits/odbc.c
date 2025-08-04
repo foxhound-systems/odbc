@@ -210,6 +210,14 @@ RETCODE odbc_SQLExecDirectW(EnvAndDbc *envAndDbc, SQLHSTMT *hstmt, SQLWCHAR *stm
   return r;
 }
 
+RETCODE odbc_SQLRowCount(EnvAndDbc *envAndDbc, SQLHSTMT *hstmt, SQLLEN *rowCount){
+  RETCODE r = SQLRowCount(*hstmt, rowCount);
+  if (r == SQL_ERROR) {
+    odbc_ProcessLogMessages(envAndDbc, SQL_HANDLE_STMT, *hstmt, "odbc_SQLRowCount", FALSE);
+  }
+  return r;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // Fetch row
 

@@ -1,17 +1,17 @@
-{-# LANGUAGE FlexibleInstances #-}
-{-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE LambdaCase #-}
-{-# LANGUAGE TupleSections #-}
-{-# LANGUAGE DeriveDataTypeable #-}
-{-# LANGUAGE DeriveGeneric #-}
-{-# LANGUAGE BangPatterns #-}
-{-# LANGUAGE ViewPatterns #-}
-{-# LANGUAGE MultiWayIf #-}
+{-# LANGUAGE BangPatterns               #-}
+{-# LANGUAGE CPP                        #-}
+{-# LANGUAGE DeriveDataTypeable         #-}
+{-# LANGUAGE DeriveGeneric              #-}
+{-# LANGUAGE FlexibleContexts           #-}
+{-# LANGUAGE FlexibleInstances          #-}
+{-# LANGUAGE ForeignFunctionInterface   #-}
 {-# LANGUAGE GeneralizedNewtypeDeriving #-}
-{-# LANGUAGE RankNTypes #-}
-{-# LANGUAGE FlexibleContexts #-}
-{-# LANGUAGE ForeignFunctionInterface #-}
-{-# LANGUAGE CPP #-}
+{-# LANGUAGE LambdaCase                 #-}
+{-# LANGUAGE MultiWayIf                 #-}
+{-# LANGUAGE OverloadedStrings          #-}
+{-# LANGUAGE RankNTypes                 #-}
+{-# LANGUAGE TupleSections              #-}
+{-# LANGUAGE ViewPatterns               #-}
 
 -- | ODBC database API.
 --
@@ -39,6 +39,7 @@ module Database.ODBC.Internal
   , Step(..)
     -- * Parameters
   , execWithParams
+  , execWithParamsCount
   , queryWithParams
   , streamWithParams
   , Param(..)
@@ -53,26 +54,26 @@ import           Control.Exception
 import           Control.Monad
 import           Control.Monad.IO.Class
 import           Control.Monad.IO.Unlift
-import           Data.ByteString (ByteString)
-import qualified Data.ByteString as S
-import qualified Data.ByteString.Unsafe as S
+import           Data.ByteString          (ByteString)
+import qualified Data.ByteString          as S
+import qualified Data.ByteString.Unsafe   as S
 import           Data.Coerce
 import           Data.Data
 import           Data.Hashable
 import           Data.Int
 import           Data.String
-import           Data.Text (Text)
-import qualified Data.Text as T
+import           Data.Text                (Text)
+import qualified Data.Text                as T
 #if MIN_VERSION_text(2,0,0)
 import qualified Data.ByteString.Internal as SI
+import qualified Data.Text.Encoding       as T
 import qualified Data.Text.Encoding.Error as T
-import qualified Data.Text.Encoding as T
 #else
-import qualified Data.Text.Foreign as T
-import           Data.Text.Foreign (I16)
+import           Data.Text.Foreign        (I16)
+import qualified Data.Text.Foreign        as T
 #endif
 import           Data.Time
-import           Foreign hiding (void)
+import           Foreign                  hiding (void)
 import           Foreign.C
 import           GHC.Generics
 
@@ -207,11 +208,11 @@ data Step a
 
 -- | A column description.
 data Column = Column
-  { columnType :: !SQLSMALLINT
-  , columnSize :: !SQLULEN
+  { columnType   :: !SQLSMALLINT
+  , columnSize   :: !SQLULEN
   , columnDigits :: !SQLSMALLINT
-  , columnNull :: !SQLSMALLINT
-  , columnName :: !Text
+  , columnNull   :: !SQLSMALLINT
+  , columnName   :: !Text
   } deriving (Show)
 
 --------------------------------------------------------------------------------
@@ -303,6 +304,27 @@ execWithParams conn string params =
        conn
        "exec"
        (\dbc -> withExecDirect dbc string params (fetchAllResults dbc)))
+-- |
+--
+-- @since 0.3.1
+execWithParamsCount ::
+     MonadIO m
+  => Connection -- ^ A connection to the database.
+  -> Text -- ^ SQL query with ? inside.
+  -> [Param] -- ^ Params matching the ? in the query string.
+  -> m Int64
+execWithParamsCount conn string params =
+  withBound
+    (withHDBC
+       conn
+       "execCount"
+       (\dbc -> withExecDirect dbc string params (\stmt ->
+            fmap fromIntegral $ withMalloc
+             (\sizep -> do
+                assertSuccess dbc "odbc_SQLRowCount" (odbc_SQLRowCount dbc stmt sizep)
+                SQLLEN size <- peek sizep
+                pure size
+             ))))
 
 -- | Query and return a list of rows.
 query ::
@@ -377,6 +399,7 @@ streamWithParams conn string params step state = do
             string
             params
             (fetchIterator dbc unlift step state)))
+
 
 --------------------------------------------------------------------------------
 -- Internal wrapper functions
@@ -531,7 +554,7 @@ fetchIterator dbc (UnliftIO runInIO) step state0 stmt = do
                        (zipWith (getData dbc stmt) [SQLUSMALLINT 1 ..] types)
                    !state' <- runInIO (step state row)
                    case state' of
-                     Stop state'' -> pure state''
+                     Stop state''     -> pure state''
                      Continue state'' -> loop state''
               | otherwise -> do
                 sqlState <- fetchSqlState dbc
@@ -1167,6 +1190,9 @@ foreign import ccall "odbc odbc_SQLFreeStmt"
 
 foreign import ccall "odbc odbc_SQLExecDirectW"
   odbc_SQLExecDirectW :: Ptr EnvAndDbc -> SQLHSTMT s -> SQLWCHAR -> SQLINTEGER -> IO RETCODE
+
+foreign import ccall "odbc odbc_SQLRowCount"
+  odbc_SQLRowCount :: Ptr EnvAndDbc -> SQLHSTMT s -> Ptr SQLLEN -> IO RETCODE
 
 foreign import ccall "odbc odbc_SQLFetch"
   odbc_SQLFetch :: Ptr EnvAndDbc -> SQLHSTMT s -> IO RETCODE
