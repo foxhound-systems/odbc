@@ -277,6 +277,14 @@ RETCODE odbc_SQLNumResultCols(SQLHSTMT *hstmt, SQLSMALLINT *cols){
   return SQLNumResultCols(*hstmt, cols);
 }
 
+RETCODE odbc_SQLCommit(EnvAndDbc *envAndDbc) {
+  return SQLEndTran(SQL_HANDLE_DBC, envAndDbc->dbc, SQL_COMMIT);
+}
+
+RETCODE odbc_SQLRollback(EnvAndDbc *envAndDbc) {
+  return SQLEndTran(SQL_HANDLE_DBC, envAndDbc->dbc, SQL_ROLLBACK);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // Logs
 

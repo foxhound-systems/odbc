@@ -42,6 +42,8 @@ module Database.ODBC.Internal
   , execWithParamsCount
   , queryWithParams
   , streamWithParams
+  , commit
+  , rollback
   , Param(..)
     -- * Exceptions
   , ODBCException(..)
@@ -399,6 +401,22 @@ streamWithParams conn string params step state = do
             string
             params
             (fetchIterator dbc unlift step state)))
+
+commit :: MonadIO m => Connection -> m ()
+commit conn =
+  withBound
+    (withHDBC
+       conn
+       "commit"
+       (\dbc -> assertSuccess dbc "odbc_SqlCommit" (odbc_SQLCommit dbc)))
+
+rollback :: MonadIO m => Connection -> m ()
+rollback conn =
+  withBound
+    (withHDBC
+       conn
+       "rollback"
+       (\dbc -> assertSuccess dbc "odbc_SqlRollback" (odbc_SQLRollback dbc)))
 
 
 --------------------------------------------------------------------------------
@@ -1226,6 +1244,11 @@ foreign import ccall "odbc odbc_SQLDescribeColW"
     -> Ptr SQLSMALLINT
     -> Ptr SQLSMALLINT
     -> IO RETCODE
+
+foreign import ccall "odbc odbc_SQLCommit"
+  odbc_SQLCommit :: Ptr EnvAndDbc -> IO RETCODE
+foreign import ccall "odbc odbc_SQLRollback"
+  odbc_SQLRollback :: Ptr EnvAndDbc -> IO RETCODE
 
 foreign import ccall "odbc DATE_STRUCT_year" odbc_DATE_STRUCT_year
  :: Ptr DATE_STRUCT -> IO SQLSMALLINT
