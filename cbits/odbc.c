@@ -278,11 +278,21 @@ RETCODE odbc_SQLNumResultCols(SQLHSTMT *hstmt, SQLSMALLINT *cols){
 }
 
 RETCODE odbc_SQLCommit(EnvAndDbc *envAndDbc) {
-  return SQLEndTran(SQL_HANDLE_DBC, envAndDbc->dbc, SQL_COMMIT);
+  RETCODE r = SQLEndTran(SQL_HANDLE_DBC, *(envAndDbc->dbc), SQL_COMMIT);
+  if (r == SQL_ERROR) {
+    odbc_ProcessLogMessages(envAndDbc, SQL_HANDLE_DBC, *(envAndDbc->dbc), "odbc_SQLEndTran", FALSE);
+  }
+
+  return r;
 }
 
 RETCODE odbc_SQLRollback(EnvAndDbc *envAndDbc) {
-  return SQLEndTran(SQL_HANDLE_DBC, envAndDbc->dbc, SQL_ROLLBACK);
+  RETCODE r = SQLEndTran(SQL_HANDLE_DBC, *(envAndDbc->dbc), SQL_ROLLBACK);
+  if (r == SQL_ERROR) {
+    odbc_ProcessLogMessages(envAndDbc, SQL_HANDLE_DBC, *(envAndDbc->dbc), "odbc_SQLEndTran", FALSE);
+  }
+
+  return r;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

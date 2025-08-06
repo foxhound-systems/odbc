@@ -408,7 +408,7 @@ commit conn =
     (withHDBC
        conn
        "commit"
-       (\dbc -> assertSuccess dbc "odbc_SqlCommit" (odbc_SQLCommit dbc)))
+       (\dbc -> void $ assertSuccessOrNoData dbc "odbc_SqlCommit" (odbc_SQLCommit dbc)))
 
 rollback :: MonadIO m => Connection -> m ()
 rollback conn =
@@ -416,7 +416,7 @@ rollback conn =
     (withHDBC
        conn
        "rollback"
-       (\dbc -> assertSuccess dbc "odbc_SqlRollback" (odbc_SQLRollback dbc)))
+       (\dbc -> void $ assertSuccessOrNoData dbc "odbc_SqlRollback" (odbc_SQLRollback dbc)))
 
 
 --------------------------------------------------------------------------------
